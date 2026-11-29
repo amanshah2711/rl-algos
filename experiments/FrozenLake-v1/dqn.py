@@ -35,6 +35,7 @@ env_config = {
     'map_name' : '4x4',
     'render_mode' : 'rgb_array'
 }
+
 config = {
     'algorithm' : 'DQN',
 
@@ -49,6 +50,7 @@ config = {
     'critic_num_hidden_layers': 1,
     'critic_updates_per_batch' : 5,
     'exploration_rate' : 0.05,
+    'exploration_decay_duration' : 2_000_000, #TODO Adjust as needed
     'critic_lr' : 5e-4,
     
     'eval_episodes' : 200,
@@ -99,9 +101,13 @@ for i in range(config['train_iters']):
     print(f'Currently at training iteration {i + 1} / {config['train_iters']}')
     obs, transitions = collect_transitions(train_env, obs, agent.behavior_policy.get_action, num_transitions=config['transitions_per_train_iter'], state_encoder=state_encoder, seed=config['seed'])
     total_env_steps += len(transitions)
-    agent.behavior_policy.epsilon = max(config['exploration_rate'], 1 - total_env_steps * (1 - config['exploration_rate']) / (config['train_iters'] * config['transitions_per_train_iter']))
+
+    if total_env_steps < config['exploration_decay_duration']:
+        agent.behavior_policy.epsilon = max(config['exploration_rate'], 1 - total_env_steps * (1 - config['exploration_rate']) / (config['exploration_decay_duration']))
     writer.add_scalar('train/epsilon', agent.behavior_policy.epsilon, total_env_steps)
+
     metrics = agent.train(transitions=transitions)
+
     for (key, value) in metrics.items():
         writer.add_scalar(key, value, total_env_steps)
 
@@ -143,6 +149,7 @@ writer.add_hparams(
         'eval/success_rate': success_rate,
     },
 )
+
 writer.close()
 train_env.close()
 eval_env.close()
