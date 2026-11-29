@@ -3,7 +3,7 @@ from .base_agent import Agent
 
 class DQNAgent(Agent):
 
-    def __init__(self, critic, batch_size, critic_updates_per_batch, target_update_freq, behavior_policy, target_policy, discount_factor, replay_buffer):
+    def __init__(self, critic, batch_size, critic_updates_per_batch, target_update_freq, behavior_policy, target_policy, replay_buffer):
         super().__init__()
         self.replay_buffer = replay_buffer
         self.critic = critic
@@ -12,7 +12,6 @@ class DQNAgent(Agent):
         self.batch_size = batch_size
         self.critic_updates_per_batch = critic_updates_per_batch
         self.target_update_freq = target_update_freq
-        self.discount_factor = discount_factor
         self.t = 0
 
     def train(self, transitions) -> None:

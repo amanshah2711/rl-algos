@@ -8,7 +8,7 @@ import torch.nn.functional as F
 class DQNCritic(Critic, nn.Module):
 
     def __init__(self, obs_dim, hidden_layer_dim, act_dim, num_hidden_layers, lr, discount_factor):
-        super().__init__()
+        nn.Module.__init__(self)
         self.obs_dim = obs_dim
         self.critic_net = create_mlp(obs_dim, hidden_layer_dim, act_dim, num_hidden_layers) # output shape (num_transitions, act_dim)
         self.target_critic_net = create_mlp(obs_dim, hidden_layer_dim, act_dim, num_hidden_layers) # output shape (num_transitions, act_dim)

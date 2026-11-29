@@ -8,7 +8,7 @@ class PGAgent(Agent):
 
     def __init__(self, target_policy, discount_factor):
         self.target_policy = target_policy
-        self.discount_factor = discount_factor
+        self.discount_factor = discount_factor # TODO: Possibly abstracted away to Monte Carlo Critic? Not necessarily good design if the critic can only compute single sample estimates and needs entire episodes not even really a true critic
 
     def train(self, trajectories : list[Trajectory]):
         flattened_q_values= np.concat([sample for sample in compute_returns(trajectories, self.discount_factor)])
