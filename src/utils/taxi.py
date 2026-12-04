@@ -37,11 +37,11 @@ def plot_action_on_image(q_func, initial_state):
     taxi_pos, passenger_pos, destination = decode_state(initial_state)
     passenger_row, passenger_col = landmarks[passenger_pos]
 
-    encoded_initial_state = np.eye(500)[np.array([encode_state(pos, passenger_pos, destination) for pos in range(25)])]
-    greedy_actions_pre = np.argmax(q_func(encoded_initial_state), axis=-1) # greedy policy induced by the q function
+    initial_state = np.array([encode_state(pos, passenger_pos, destination) for pos in range(25)])
+    greedy_actions_pre = np.argmax(q_func(initial_state), axis=-1) # greedy policy induced by the q function
 
-    encoded_post_pickup_state = np.eye(500)[np.array([encode_state(pos, 4, destination) for pos in range(25)])]
-    greedy_actions_post = np.argmax(q_func(encoded_post_pickup_state), axis=-1)
+    post_pickup_state = np.array([encode_state(pos, 4, destination) for pos in range(25)])
+    greedy_actions_post = np.argmax(q_func(post_pickup_state), axis=-1)
 
     symbol_map = {0 : '\u2193', 1 : '\u2191', 2: '\u2192', 3 : '\u2190', 4:"P", 5:"D"}
     vectorized_map = np.vectorize(lambda x: symbol_map[x])
@@ -92,13 +92,13 @@ def plot_state_action_value(q_func, initial_state):
     passenger_row, passenger_col = landmarks[passenger_pos]
     destination_row, destination_col = landmarks[destination]
 
-    encoded_initial_state = np.eye(500)[np.array([encode_state(pos, passenger_pos, destination) for pos in range(25)])]
-    greedy_actions_pre = np.argmax(q_func(encoded_initial_state), axis=-1) # greedy policy induced by the q function
-    q_values_pre = np.max(q_func(encoded_initial_state), axis=-1).reshape((5,5))
+    initial_state = np.array([encode_state(pos, passenger_pos, destination) for pos in range(25)])
+    greedy_actions_pre = np.argmax(q_func(initial_state), axis=-1) # greedy policy induced by the q function
+    q_values_pre = np.max(q_func(initial_state), axis=-1).reshape((5,5))
 
-    encoded_post_pickup_state = np.eye(500)[np.array([encode_state(pos, 4, destination) for pos in range(25)])]
-    greedy_actions_post = np.argmax(q_func(encoded_post_pickup_state), axis=-1)
-    q_values_post = np.max(q_func(encoded_post_pickup_state), axis=-1).reshape((5,5))
+    post_pickup_state = np.array([encode_state(pos, 4, destination) for pos in range(25)])
+    greedy_actions_post = np.argmax(q_func(post_pickup_state), axis=-1)
+    q_values_post = np.max(q_func(post_pickup_state), axis=-1).reshape((5,5))
 
     symbol_map = {0 : '\u2193', 1 : '\u2191', 2: '\u2192', 3 : '\u2190', 4:"P", 5:"D"}
     vectorized_map = np.vectorize(lambda x: symbol_map[x])

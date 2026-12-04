@@ -4,8 +4,7 @@ import numpy as np
 
 def plot_value(value_func, length, height): # Assumes one-hot encoding is used by models
     states = np.arange(0, length * height) 
-    encoded_states = np.eye(length * height)[states] # Shape : (num_possible_states, obs_dim)
-    values = value_func(encoded_states).reshape((height, length))
+    values = value_func(states).reshape((height, length))
 
     fig = plt.figure()
     ax = fig.add_subplot(1, 1, 1)
@@ -16,9 +15,8 @@ def plot_value(value_func, length, height): # Assumes one-hot encoding is used b
 
 def plot_state_action_value(q_func, length, height): # assumes one-hot encoding and interface with q_func is q_func(states) := list of action values
     states = np.arange(0, length * height)
-    encoded_states = np.eye(length * height)[states] # Shape : (num_possible_states, obs_dim)
-    values = np.max(q_func(encoded_states), axis=-1).reshape((height, length))
-    greedy_actions = np.argmax(q_func(encoded_states), axis=-1).reshape((height, length))
+    values = np.max(q_func(states), axis=-1).reshape((height, length))
+    greedy_actions = np.argmax(q_func(states), axis=-1).reshape((height, length))
 
     x, y = np.meshgrid(
         np.arange(length) + 0.5,
