@@ -19,12 +19,12 @@ class DQNCritic(Critic, nn.Module):
         self.discount_factor = discount_factor
         self.update_target_network()
 
-    def get_state_action_value(self, obs):
+    def get_state_action_value(self, obs): # Shape (*, )
         with torch.no_grad():
-            return self(torch.as_tensor(self.encoder(obs), dtype=torch.float)).numpy() 
+            return self(torch.as_tensor(self.encoder(obs), dtype=torch.float)).numpy()  # Shape : (*, obs_dim) -> (*, act_dim)
 
     def update_target_network(self):
-        for (target_param, param) in zip(self.target_critic_net.parameters(), self.critic_net.parameters()):
+        for target_param, param in zip(self.target_critic_net.parameters(), self.critic_net.parameters()):
             target_param.data.copy_(param)
 
     def update(self, obses, acts, rewards, next_obses, terminals):

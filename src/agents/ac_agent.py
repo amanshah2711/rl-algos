@@ -12,10 +12,10 @@ class ACAgent(PGAgent):
 
     def train(self, trajectories : list[Trajectory]):
         
-        flattened_obses = np.concat([trajectory.obses for trajectory in trajectories])
+        flattened_obses = np.concat([[obs for obs in trajectory.obses] for trajectory in trajectories])
         flattened_acts = np.concat([trajectory.acts for trajectory in trajectories])
         flattened_rewards = np.concat([trajectory.rewards for trajectory in trajectories])
-        flattened_next_obses = np.concat([trajectory.next_obses for trajectory in trajectories])
+        flattened_next_obses = np.concat([[obs for obs in trajectory.next_obses] for trajectory in trajectories])
         flattened_terminals = np.concat([trajectory.terminals for trajectory in trajectories])
 
         for _ in range(self.critic_updates_per_actor_update):

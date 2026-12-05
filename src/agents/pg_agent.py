@@ -11,11 +11,13 @@ class PGAgent(Agent):
         self.discount_factor = discount_factor # TODO: Possibly abstracted away to Monte Carlo Critic? Not necessarily good design if the critic can only compute single sample estimates and needs entire episodes not even really a true critic
 
     def train(self, trajectories : list[Trajectory]):
+
         flattened_q_values= np.concat([sample for sample in compute_returns(trajectories, self.discount_factor)])
-        flattened_obs = np.concat([trajectory.obses for trajectory in trajectories])
+        flattened_obs = np.concat([[obs for obs in trajectory.obses] for trajectory in trajectories])
         flattened_acs = np.concat([trajectory.acts for trajectory in trajectories])
 
         policy_metrics = self.target_policy.update(flattened_obs, flattened_acs, flattened_q_values)
+
         return {
             **policy_metrics,
             'train/mean_reward_to_go' : np.mean(flattened_q_values),
