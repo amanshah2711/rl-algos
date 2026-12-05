@@ -12,15 +12,15 @@ class Trajectory:
 
 class ReplayBuffer:
 
-    def __init__(self, buffer_size, rng, continuous, obs_dim):
+    def __init__(self, buffer_size, rng, discrete, obs_dim):
         self.buffer = deque([])
         self.buffer_size = buffer_size 
-        if continuous:
-            self.obses = np.empty(shape=(buffer_size, obs_dim), dtype=np.float64)
-            self.next_obses = np.empty(shape=(buffer_size, obs_dim), dtype=np.float64)
+        if discrete:
+            self.obses = np.empty(shape=(buffer_size, ), dtype=np.int32)
+            self.next_obses = np.empty(shape=(buffer_size, ), dtype=np.int32)
         else:
-            self.obses = np.empty(shape=(buffer_size, ), dtype=np.int64)
-            self.next_obses = np.empty(shape=(buffer_size, ), dtype=np.int64)
+            self.obses = np.empty(shape=(buffer_size, obs_dim), dtype=np.float32)
+            self.next_obses = np.empty(shape=(buffer_size, obs_dim), dtype=np.float32)
         self.acts = np.empty(shape=(buffer_size, ))
         self.rewards = np.empty(shape=(buffer_size, ))
         self.terminals = np.empty(shape=(buffer_size, ))
