@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from src.agents.ac_agent import ACAgent
 from src.policies.pg_policy import PGPolicy
 from src.critics.value_critic import DeepValueCritic
-from src.utils.environment import collect_episodes, discrete_state_encoder
+from src.utils.environment import collect_episodes 
 from src.utils.metrics import compute_mean_return, compute_mean_episode_length
 from src.utils.frozen_lake import plot_value 
 
@@ -37,20 +37,26 @@ env_config = {
 
 config = {
     'algorithm' : 'Actor-Critic',
+    'seed' : args.seed,
+
     'train_iters' : 1500,
     'episodes_per_train_iter' : 100,
+    'discount_factor' : 0.99,
+
     'actor_hidden_layer_dim' : 4,
     'actor_num_hidden_layers' : 2,
     'actor_lr' : 1e-3,
+
     'critic_hidden_layer_dim' : 16,
     'critic_num_hidden_layers' : 2,
     'critic_lr': 1e-3,
     'critic_gradient_steps_per_update' : 10,
-    'discount_factor' : 0.99,
     'critic_updates_per_actor_update' : 5,
+
     'eval_episodes' : 200,
     'eval_frequency' : 50,
-    'seed' : args.seed,
+    'eval_seed': 1337,
+
     **env_config
 }
 
@@ -61,25 +67,25 @@ writer = SummaryWriter(f'runs/{env_config['id']}/{config['algorithm']}/seed_{con
 
 # Environment Configuration
 train_env = gym.make(**env_config)
+train_env.reset(seed=config['seed'])
+discrete=True
 obs_dim = train_env.observation_space.n
 act_dim = train_env.action_space.n
 total_env_steps = 0
 
 eval_env = gym.make(**env_config)
-
-if isinstance(train_env.observation_space, gym.spaces.Discrete):
-    state_encoder = lambda obs: discrete_state_encoder(obs, obs_dim)
-else:
-    state_encoder = lambda x : x
+eval_env.reset(seed=config['eval_seed'])
 
 # RL Setup
-actor = PGPolicy(obs_dim=obs_dim,
+actor = PGPolicy(discrete=True,
+                 obs_dim=obs_dim,
                  hidden_layer_dim=config['actor_hidden_layer_dim'],
                  act_dim=act_dim, 
                  num_hidden_layers=config['actor_num_hidden_layers'],    
                  lr=config['actor_lr'])
 
-critic = DeepValueCritic(obs_dim=obs_dim,
+critic = DeepValueCritic(discrete=True,
+                         obs_dim=obs_dim,
                          hidden_layer_dim=config['critic_hidden_layer_dim'],
                          num_hidden_layers=config['critic_num_hidden_layers'],      
                          discount_factor=config['discount_factor'],
@@ -89,39 +95,41 @@ critic = DeepValueCritic(obs_dim=obs_dim,
 agent = ACAgent(target_policy=actor,
                 critic=critic,
                 critic_updates_per_actor_update=config['critic_updates_per_actor_update'],
-                discount_factor=config['discount_factor'])
+                discount_factor=config['discount_factor'],
+                )
 
 
 # Training Loop
 for i in range(config['train_iters']):
-    print(f'Currently at training iteration {i + 1} / {config['train_iters']}')
 
-    trajectories = collect_episodes(train_env, agent.target_policy.sample_action, config['episodes_per_train_iter'], state_encoder=state_encoder, seed=config['seed'])
+    print(f'Currently at training iteration {i + 1} / {config['train_iters']}')
+    trajectories = collect_episodes(train_env, agent.target_policy.sample_action, config['episodes_per_train_iter'])
     total_env_steps += sum([len(episode.obses) for episode in trajectories])
 
     metrics = agent.train(trajectories)
-    for (key, value) in metrics.items():
+
+    for key, value in metrics.items():
         writer.add_scalar(key, value, total_env_steps)
 
     if i % config['eval_frequency'] == 0:
         eval_trajectories = collect_episodes(eval_env,
                                             agent.target_policy.get_action, 
                                             config['eval_episodes'], 
-                                            state_encoder=state_encoder, 
-                                            seed=config['seed'])
-        mean_return = compute_mean_return(eval_trajectories)
+                                            )
+        success_rate = compute_mean_return(eval_trajectories)
         mean_episode_length = compute_mean_episode_length(eval_trajectories)
-        writer.add_scalar('eval/mean_return', mean_return, total_env_steps)
+        writer.add_scalar('eval/success_rate', success_rate, total_env_steps)
         writer.add_scalar('eval/mean_episode_length', mean_episode_length, total_env_steps)
 
 
 # Final Evaluation
 
 save_episodes = rng.choice([i for i in range(config['eval_episodes'])], size=3, replace=False)
-eval_trajectories, recordings = collect_episodes(eval_env, agent.target_policy.get_action, config['eval_episodes'], state_encoder=state_encoder, seed=config['seed'], save_episodes=save_episodes)
+eval_trajectories, recordings = collect_episodes(eval_env, agent.target_policy.get_action, config['eval_episodes'], save_episodes=save_episodes)
 
 # Compute success rate 
 success_rate = compute_mean_return(eval_trajectories)
+mean_episode_length = compute_mean_episode_length(eval_trajectories)
 
 # Record Videos
 videos = [torch.from_numpy(video).permute(0, 3, 1, 2).unsqueeze(0) for video in recordings]
@@ -134,12 +142,13 @@ for i, video in enumerate(videos):
     )
 
 # Visualizations (Value function heatmap)
-writer.add_figure('critic/state_value_estimates', plot_value(value_func=critic.get_value, state_encoder=state_encoder), global_step=total_env_steps)
+writer.add_figure('critic/state_value_estimates', plot_value(critic.get_value, 4, 4), global_step=total_env_steps)
 
 writer.add_hparams(
     hparam_dict=config,
     metric_dict={
         'eval/success_rate': success_rate,
+        'eval/mean_episode_length' : mean_episode_length
     },
 
 )

@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 
 mkdir -p runs/FrozenLake-v1/actor-critic

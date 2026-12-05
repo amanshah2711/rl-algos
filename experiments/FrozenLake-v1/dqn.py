@@ -8,8 +8,8 @@ from datetime import datetime, timezone
 from src.agents.dqn_agent import DQNAgent
 from src.critics.dqn_critic import DQNCritic
 from src.policies.greedy_policy import EpsilonGreedyPolicy
-from src.utils.visualization import plot_state_action_value
-from src.utils.environment import collect_transitions, collect_episodes, discrete_state_encoder, ReplayBuffer
+from src.utils.frozen_lake import plot_state_action_value
+from src.utils.environment import collect_transitions, collect_episodes, ReplayBuffer
 from src.utils.metrics import compute_mean_return, compute_mean_episode_length
 
 # Environment
@@ -38,11 +38,11 @@ env_config = {
 
 config = {
     'algorithm' : 'DQN',
+    'seed' : args.seed,
 
     'train_iters' : 1000,
     'transitions_per_train_iter' : 500,
     'discount_factor' : 0.99,
-    'target_update_freq' : 5,
     'batch_size': 256,
     'replay_buffer_size' : 5000,
 
@@ -52,10 +52,12 @@ config = {
     'exploration_rate' : 0.05,
     'exploration_decay_duration' : 2_000_000, #TODO Adjust as needed
     'critic_lr' : 5e-4,
+    'target_update_freq' : 5,
     
     'eval_episodes' : 200,
     'eval_frequency' : 50,
-    'seed' : args.seed,
+    'eval_seed' : 1337,
+
     **env_config
 }
 
@@ -63,18 +65,17 @@ run_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 writer = SummaryWriter(f'runs/{env_config['id']}/{config['algorithm']}/seed_{config['seed']}/{run_id}')
 
 train_env = gym.make(**env_config)
-eval_env = gym.make(**env_config)
+discrete=True
 obs_dim = train_env.observation_space.n
 act_dim = train_env.action_space.n
 obs, info = train_env.reset(seed=config['seed'])
 total_env_steps = 0
 
-if isinstance(train_env.observation_space, gym.spaces.Discrete):
-    state_encoder = lambda obs: discrete_state_encoder(obs, obs_dim)
-else:
-    state_encoder = lambda x : x
+eval_env = gym.make(**env_config)
+eval_env.reset(seed=config['eval_seed'])
 
 critic = DQNCritic(
+    discrete=discrete,
     obs_dim=obs_dim,
     hidden_layer_dim=config['critic_hidden_layer_dim'],
     act_dim=act_dim,
@@ -93,13 +94,13 @@ agent = DQNAgent(
     target_update_freq=config['target_update_freq'],
     behavior_policy = behavior_policy,
     target_policy=target_policy,
-    discount_factor=config['discount_factor'],
-    replay_buffer=ReplayBuffer(1_000_000, state_encoder=state_encoder, rng=rng)
+    replay_buffer=ReplayBuffer(1_000_000, rng=rng, discrete=discrete, obs_dim=obs_dim)
 )
 
 for i in range(config['train_iters']):
+
     print(f'Currently at training iteration {i + 1} / {config['train_iters']}')
-    obs, transitions = collect_transitions(train_env, obs, agent.behavior_policy.get_action, num_transitions=config['transitions_per_train_iter'], state_encoder=state_encoder, seed=config['seed'])
+    obs, transitions = collect_transitions(train_env, obs, agent.behavior_policy.get_action, num_transitions=config['transitions_per_train_iter'])
     total_env_steps += len(transitions)
 
     if total_env_steps < config['exploration_decay_duration']:
@@ -108,26 +109,26 @@ for i in range(config['train_iters']):
 
     metrics = agent.train(transitions=transitions)
 
-    for (key, value) in metrics.items():
+    for key, value in metrics.items():
         writer.add_scalar(key, value, total_env_steps)
 
     if i % config['eval_frequency'] == 0:
         eval_trajectories = collect_episodes(eval_env,
                                             agent.target_policy.get_action, 
                                             config['eval_episodes'], 
-                                            state_encoder=state_encoder, 
-                                            seed=config['seed'])
-        mean_return = compute_mean_return(eval_trajectories)
+                                            )
+        success_rate = compute_mean_return(eval_trajectories)
         mean_episode_length = compute_mean_episode_length(eval_trajectories)
-        writer.add_scalar('eval/mean_return', mean_return, total_env_steps)
+        writer.add_scalar('eval/success_rate', success_rate, total_env_steps)
         writer.add_scalar('eval/mean_episode_length', mean_episode_length, total_env_steps)
 
 
 save_episodes = rng.choice([i for i in range(config['eval_episodes'])], size=3, replace=False)
-eval_trajectories, recordings = collect_episodes(eval_env, agent.target_policy.get_action, config['eval_episodes'], state_encoder=state_encoder, seed=config['seed'], save_episodes=save_episodes)
+eval_trajectories, recordings = collect_episodes(eval_env, agent.target_policy.get_action, config['eval_episodes'], save_episodes=save_episodes)
 
 # Compute success rate
 success_rate = compute_mean_return(eval_trajectories)
+mean_episode_length = compute_mean_episode_length(eval_trajectories)
 
 # Record Videos
 videos = [torch.from_numpy(video).permute(0, 3, 1, 2).unsqueeze(0) for video in recordings]
@@ -140,13 +141,14 @@ for i, video in enumerate(videos):
     )
 
 writer.add_figure('critic/state_value_estimates',
-                  plot_state_action_value(critic.get_state_action_value, state_encoder),
+                  plot_state_action_value(critic.get_state_action_value, 4, 4),
                   global_step=total_env_steps)
 
 writer.add_hparams(
     hparam_dict=config,
     metric_dict={
         'eval/success_rate': success_rate,
+        'eval/mean_episode_length' : mean_episode_length
     },
 )
 

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 # RL Implementations
 from src.agents.pg_agent import PGAgent
 from src.policies.pg_policy import PGPolicy
-from src.utils.environment import collect_episodes, discrete_state_encoder
+from src.utils.environment import collect_episodes
 from src.utils.metrics import compute_mean_return, compute_mean_episode_length
 
 # Environment 
@@ -45,6 +45,7 @@ config = {
     'eval_episodes' : 200,
     'eval_frequency' : 50,
     'seed' : args.seed,
+    'eval_seed' : 1337,
     **env_config
 }
 
@@ -57,19 +58,17 @@ writer = SummaryWriter(f'runs/{env_config['id']}/{config['algorithm']}/seed_{con
 
 # Environment Setup 
 train_env = gym.make(**env_config)
+train_env.reset(seed=config['seed'])
 obs_dim = train_env.observation_space.n
 act_dim = train_env.action_space.n
 total_env_steps = 0
 
 eval_env = gym.make(**env_config)
-
-if isinstance(train_env.observation_space, gym.spaces.Discrete):
-    state_encoder = lambda obs: discrete_state_encoder(obs, obs_dim)
-else:
-    state_encoder = lambda x : x
+eval_env.reset(seed=config['eval_seed'])
 
 # RL Setup
-target_policy = PGPolicy(obs_dim=obs_dim,
+target_policy = PGPolicy(discrete=True,
+                         obs_dim=obs_dim,
                          hidden_layer_dim= config['actor_hidden_layer_dim'], 
                          act_dim=act_dim,          
                          num_hidden_layers=config['actor_num_hidden_layers'],
@@ -81,10 +80,10 @@ agent = PGAgent(target_policy=target_policy,
 # training loop
 for i in range(config['train_iters']):
     print(f'Current iteration is iteration {i} / {config['train_iters']}')
-    trajectories = collect_episodes(train_env, agent.target_policy.sample_action, config['episodes_per_train_iter'], state_encoder=state_encoder, seed=config['seed'])
+    trajectories = collect_episodes(train_env, agent.target_policy.sample_action, config['episodes_per_train_iter'])
     total_env_steps += sum([len(episode.obses) for episode in trajectories])
-    
     metrics = agent.train(trajectories)
+
     for name, value in metrics.items():
         writer.add_scalar(name, value, total_env_steps)
 
@@ -92,16 +91,15 @@ for i in range(config['train_iters']):
         eval_trajectories = collect_episodes(eval_env,
                                             agent.target_policy.get_action, 
                                             config['eval_episodes'], 
-                                            state_encoder=state_encoder, 
-                                            seed=config['seed'])
-        mean_return = compute_mean_return(eval_trajectories)
+                                            )
+        success_rate = compute_mean_return(eval_trajectories)
         mean_episode_length = compute_mean_episode_length(eval_trajectories)
-        writer.add_scalar('eval/mean_return', mean_return, total_env_steps)
+        writer.add_scalar('eval/success_rate', success_rate, total_env_steps)
         writer.add_scalar('eval/mean_episode_length', mean_episode_length, total_env_steps)
 
 
 save_episodes = rng.choice([i for i in range(config['eval_episodes'])], size=3, replace=False)
-eval_trajectories, recordings = collect_episodes(eval_env, agent.target_policy.get_action, config['eval_episodes'], state_encoder=state_encoder, seed=config['seed'], save_episodes=save_episodes)
+eval_trajectories, recordings = collect_episodes(eval_env, agent.target_policy.get_action, config['eval_episodes'], save_episodes=save_episodes)
 
 # Compute success rate 
 success_rate = compute_mean_return(eval_trajectories)
