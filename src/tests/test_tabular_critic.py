@@ -34,7 +34,7 @@ def test_env2():
         learning_rate=1e-3,
         discount_factor=0.5
     )
-    num_transitions = 8096 
+    num_transitions = 2**16 
     rng = np.random.default_rng()
     perm = rng.permutation(num_transitions)
 
@@ -70,7 +70,7 @@ def test_env3():
     )
 
     rng = np.random.default_rng()
-    num_transitions = 50_000 
+    num_transitions = 2**16 
     perm = rng.permutation(num_transitions)
 
     obses = np.zeros((num_transitions, ), dtype=np.int32)
@@ -106,7 +106,7 @@ def test_env4():
         discount_factor=0.5
     )
 
-    num_transitions = 50_000 
+    num_transitions = 2**16 
     rng = np.random.default_rng()
     perm = rng.permutation(num_transitions)
 

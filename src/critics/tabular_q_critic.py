@@ -9,10 +9,15 @@ class TabularQCritic(Critic):
         self.act_dim = act_dim
         self.discount_factor = discount_factor
         self.learning_rate = learning_rate
-        self.table = np.empty((obs_dim, act_dim))
+        self.table = np.zeros((obs_dim, act_dim))
         
-    def get_state_action_value(self, obs):
+    def get_state_action_value(self, obs): # (*)
         return self.table[obs]
 
-    def update(self, obses, acts, rewards, next_obses, terminals):
-        pass
+    def update(self, obs, act, reward, next_obs, terminal):
+        td_error = reward + (1 - terminal) * self.discount_factor * np.max(self.table[next_obs]) - self.table[obs, act]
+        self.table[obs, act] = self.table[obs,act] + self.learning_rate * td_error
+
+        return {
+            'TD(0) error' : td_error
+                }
