@@ -16,6 +16,7 @@ class PGAgent(Agent):
         flattened_obs = np.concat([[obs for obs in trajectory.obses] for trajectory in trajectories])
         flattened_acs = np.concat([trajectory.acts for trajectory in trajectories])
 
+        print(flattened_obs.shape, 'HOLD')
         policy_metrics = self.target_policy.update(flattened_obs, flattened_acs, flattened_q_values)
 
         return {
