@@ -19,5 +19,5 @@ class TabularQCritic(Critic):
         self.table[obs, act] = self.table[obs,act] + self.learning_rate * td_error
 
         return {
-            'TD(0) error' : td_error
+            'TD error' : td_error
                 }

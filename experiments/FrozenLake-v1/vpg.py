@@ -67,7 +67,8 @@ eval_env = gym.make(**env_config)
 eval_env.reset(seed=config['eval_seed'])
 
 # RL Setup
-target_policy = PGPolicy(discrete=True,
+target_policy = PGPolicy(discrete_obs=True,
+                         discrete_act=True,
                          obs_dim=obs_dim,
                          hidden_layer_dim= config['actor_hidden_layer_dim'], 
                          act_dim=act_dim,          
